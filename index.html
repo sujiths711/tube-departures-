@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Metro Departures</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #141a2e;
+    --panel-2: #1b2238;
+    --line: #2a3350;
+    --text: #eef2ff;
+    --muted: #8a96b8;
+    --accent: #00AFAD;   /* DLR teal (Island Garden) */
+    --accent-2: #00c9c6;
+    --warn: #fbbf24;
+    --dlr: #00AFAD;      /* DLR */
+    --red-line: #E31837; /* Dubai Metro Red Line */
+    --green-line: #009639; /* Dubai Metro Green Line */
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 70% -10%, #16233f 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px 60px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  header h1 {
+    margin: 0 0 4px;
+    font-size: 26px;
+    letter-spacing: -0.5px;
+  }
+  header p { margin: 0 0 24px; color: var(--muted); font-size: 14px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(45,212,191,0.12); color: var(--accent);
+    padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  }
+  .card {
+    background: linear-gradient(180deg, var(--panel) 0%, #10162a 100%);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.35);
+  }
+  .picker-title { font-size: 18px; font-weight: 700; margin: 0 0 2px; }
+  .picker-sub { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  select, input[type="time"] {
+    background: #0d1426; color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; font-size: 15px; outline: none; min-width: 150px;
+  }
+  select:focus, input:focus { border-color: var(--accent-2); }
+  button {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    color: #03121a; border: none; border-radius: 10px;
+    padding: 11px 20px; font-size: 15px; font-weight: 700; cursor: pointer;
+    transition: transform 0.08s ease, filter 0.15s ease;
+  }
+  button:hover { filter: brightness(1.06); }
+  button:active { transform: translateY(1px); }
+
+  .result {
+    margin-top: 18px; padding: 16px; border-radius: 12px;
+    background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.25);
+    display: none;
+  }
+  .result.show { display: block; }
+  .result .big { font-size: 30px; font-weight: 800; letter-spacing: -1px; }
+  .result .meta { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin: 28px 0 12px; }
+  .section-head h2 { font-size: 17px; margin: 0; }
+  .station-card { padding: 0; overflow: hidden; }
+  .station-top {
+    display: flex; align-items: center; gap: 12px;
+    padding: 16px 18px; border-bottom: 1px solid var(--line);
+  }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(255,255,255,0.18); }
+  .station-name { font-weight: 700; font-size: 16px; }
+  .line-tag { font-size: 12px; color: var(--muted); }
+  .departures { padding: 6px 0; }
+  .dep-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 18px; border-bottom: 1px solid rgba(42,51,80,0.5);
+  }
+  .dep-row:last-child { border-bottom: none; }
+  .dep-left { display: flex; align-items: center; gap: 12px; }
+  .dest { font-size: 14px; }
+  .platform { font-size: 12px; color: var(--muted); }
+  .eta { font-weight: 800; font-size: 16px; text-align: right; }
+  .eta small { font-weight: 500; color: var(--muted); font-size: 11px; display: block; }
+  .due { color: var(--accent); }
+  .soon { color: var(--warn); }
+  .clock { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+  .localtime {
+    display: inline-flex; align-items: baseline; gap: 12px;
+    background: rgba(0,175,173,0.10); border: 1px solid rgba(0,175,173,0.3);
+    border-radius: 12px; padding: 10px 16px; margin-bottom: 24px;
+  }
+  .lt-time { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.5px; color: var(--accent); }
+  .lt-meta { font-size: 13px; color: var(--muted); }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="badge">● LIVE BOARD</span>
+    <h1 style="margin-top:10px;">Tube Departures</h1>
+    <p>Plan your trip and check live-style departures across the network.</p>
+    <div class="localtime">
+      <span class="lt-time" id="ltTime">--:--:--</span>
+      <span class="lt-meta" id="ltMeta"></span>
+    </div>
+  </header>
+
+  <!-- Departure timing picker for Island Garden -->
+  <section class="card">
+    <p class="picker-title">🚇 Island Garden Station</p>
+    <p class="picker-sub">Pick your departure timing and we'll find the next train.</p>
+    <div class="controls">
+      <div class="field">
+        <label for="direction">Direction</label>
+        <select id="direction">
+          <option value="Westbound — to Canary Wharf">Westbound — to Canary Wharf</option>
+          <option value="Eastbound — to Stratford">Eastbound — to Stratford</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="depTime">Depart at</label>
+        <input type="time" id="depTime" />
+      </div>
+      <div class="field">
+        <label for="when">When</label>
+        <select id="when">
+          <option value="now">Leave now</option>
+          <option value="at">Leave at chosen time</option>
+        </select>
+      </div>
+      <button id="findBtn">Find train</button>
+    </div>
+
+    <div class="result" id="result">
+      <div class="big" id="resultBig">—</div>
+      <div class="meta" id="resultMeta"></div>
+    </div>
+  </section>
+
+  <div class="section-head">
+    <h2>Departures from other stations</h2>
+  </div>
+
+  <!-- BurJuman -->
+  <section class="card station-card" data-station="BurJuman" data-line="#E31837" data-platforms="Red / Green Line">
+    <div class="station-top">
+      <span class="dot" style="background:linear-gradient(90deg,#E31837 50%,#009639 50%)"></span>
+      <div>
+        <div class="station-name">BurJuman Station</div>
+        <div class="line-tag">Interchange · Red / Green Line</div>
+      </div>
+    </div>
+    <div class="departures"></div>
+  </section>
+
+  <!-- E& -->
+  <section class="card station-card" data-station="E&" data-line="#009639" data-platforms="Green Line">
+    <div class="station-top">
+      <span class="dot" style="background:#009639"></span>
+      <div>
+        <div class="station-name">E& Station</div>
+        <div class="line-tag">Terminus · Green Line</div>
+      </div>
+    </div>
+    <div class="departures"></div>
+  </section>
+
+  <!-- Centrepoint -->
+  <section class="card station-card" data-station="Centrepoint" data-line="#E31837" data-platforms="Red Line">
+    <div class="station-top">
+      <span class="dot" style="background:#E31837"></span>
+      <div>
+        <div class="station-name">Centrepoint Station</div>
+        <div class="line-tag">Terminus · Red Line</div>
+      </div>
+    </div>
+    <div class="departures"></div>
+  </section>
+
+  <!-- Elephant & Castle -->
+  <section class="card station-card" data-station="Elephant & Castle" data-line="#B36305" data-platforms="Bakerloo / Northern">
+    <div class="station-top">
+      <span class="dot" style="background:linear-gradient(90deg,#B36305 50%,#000000 50%)"></span>
+      <div>
+        <div class="station-name">Elephant &amp; Castle Station</div>
+        <div class="line-tag">Interchange · Bakerloo / Northern</div>
+      </div>
+    </div>
+    <div class="departures"></div>
+  </section>
+
+  <footer>Demo board · times are simulated · refreshes every 30s</footer>
+</div>
+
+<script>
+  // ---- Clock ----
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function fmt(d){ return pad(d.getHours())+':'+pad(d.getMinutes()); }
+  const ltTime = document.getElementById('ltTime');
+  const ltMeta = document.getElementById('ltMeta');
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  function tickClock(){
+    const d = new Date();
+    ltTime.textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    ltMeta.textContent = d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+      + ' · local time' + (tz ? ' (' + tz + ')' : '');
+  }
+  tickClock(); setInterval(tickClock, 1000);
+
+  // Default the time input to now
+  const depInput = document.getElementById('depTime');
+  depInput.value = fmt(new Date());
+
+  // ---- Island Garden train finder ----
+  // Trains run roughly every 4 minutes; compute next departure relative to a base time.
+  function nextTrains(fromMinutes, headway, count){
+    // fromMinutes = minutes since midnight; align to headway grid offset by 2.
+    const offset = 2;
+    let firstSlot = Math.ceil((fromMinutes - offset) / headway) * headway + offset;
+    if (firstSlot < fromMinutes) firstSlot += headway;
+    const out = [];
+    for (let i=0;i<count;i++) out.push(firstSlot + i*headway);
+    return out;
+  }
+  function minutesToClock(m){ m = ((m % 1440)+1440)%1440; return pad(Math.floor(m/60))+':'+pad(m%60); }
+
+  document.getElementById('findBtn').addEventListener('click', () => {
+    const dir = document.getElementById('direction').value;
+    const when = document.getElementById('when').value;
+    const now = new Date();
+    let baseMin;
+    if (when === 'now') {
+      baseMin = now.getHours()*60 + now.getMinutes();
+    } else {
+      const [h,m] = depInput.value.split(':').map(Number);
+      baseMin = h*60 + m;
+    }
+    const headway = 4;
+    const slots = nextTrains(baseMin, headway, 3);
+    const waitNowMin = slots[0] - (now.getHours()*60 + now.getMinutes());
+
+    const res = document.getElementById('result');
+    const big = document.getElementById('resultBig');
+    const meta = document.getElementById('resultMeta');
+    res.classList.add('show');
+    big.textContent = 'Next train ' + minutesToClock(slots[0]);
+    const waitText = (when === 'now')
+      ? (waitNowMin <= 0 ? 'departing now' : 'in ' + waitNowMin + ' min')
+      : 'from your chosen time';
+    meta.innerHTML = dir + ' · ' + waitText +
+      '<br>Following: ' + minutesToClock(slots[1]) + ', ' + minutesToClock(slots[2]) +
+      ' · platform 1';
+  });
+
+  // ---- Other stations live-style boards ----
+  const destinations = {
+    'BurJuman':   [['Centrepoint','Red Line','2'], ['UAE Exchange','Red Line','1'], ['E&','Green Line','3'], ['The Creek','Green Line','4']],
+    'E&':         [['BurJuman','Green Line','1'], ['The Creek','Green Line','1'], ['Dubai Healthcare City','Green Line','2']],
+    'Centrepoint':[['UAE Exchange','Red Line','1'], ['BurJuman','Red Line','2'], ['Airport T3','Red Line','1']],
+    'Elephant & Castle':[['Harrow & Wealdstone','Bakerloo','3'], ['Queen\'s Park','Bakerloo','4'], ['Edgware','Northern','1'], ['High Barnet','Northern','2']]
+  };
+
+  const lineColor = {
+    'Red Line': '#E31837', 'Green Line': '#009639', 'DLR': '#00AFAD',
+    'Bakerloo': '#B36305', 'Northern': '#000000'
+  };
+  function buildBoard(){
+    const now = new Date();
+    const nowMin = now.getHours()*60 + now.getMinutes();
+    const sec = now.getSeconds();
+    document.querySelectorAll('.station-card').forEach((card, idx) => {
+      const station = card.dataset.station;
+      const list = destinations[station];
+      const cont = card.querySelector('.departures');
+      cont.innerHTML = '';
+      list.forEach((d, j) => {
+        // stagger each destination so the board feels alive
+        const headway = 5 + (j % 2);
+        const phase = (idx*70 + j*37) % (headway*60);
+        const slots = nextTrains(nowMin, headway, 1);
+        let etaMin = slots[0] - nowMin;
+        // fold in a per-row phase for variety
+        etaMin = ((etaMin + Math.floor((phase - sec)/60)) % 12 + 12) % 12;
+        const clsn = etaMin <= 0 ? 'due' : (etaMin <= 2 ? 'soon' : '');
+        const etaLabel = etaMin <= 0 ? 'Due' : etaMin + ' min';
+        const clockLabel = minutesToClock(nowMin + Math.max(etaMin,0));
+        const row = document.createElement('div');
+        row.className = 'dep-row';
+        row.innerHTML =
+          '<div class="dep-left">' +
+            '<span class="dot" style="background:'+(lineColor[d[1]]||card.dataset.line)+'"></span>' +
+            '<div><div class="dest">'+d[0]+'</div><div class="platform">'+d[1]+' · Plat '+d[2]+'</div></div>' +
+          '</div>' +
+          '<div class="eta '+clsn+'">'+etaLabel+'<small>'+clockLabel+'</small></div>';
+        cont.appendChild(row);
+      });
+    });
+  }
+  buildBoard();
+  setInterval(buildBoard, 30000);
+</script>
+</body>
+</html>
